@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyDungeon - Python 地牢探险 | 边玩边学Python</title>
+<style>
+:root {
+  --bg: #0a0a0f;
+  --panel: #12121a;
+  --border: #1e1e30;
+  --text: #c8c8d4;
+  --accent: #00e5a0;
+  --accent2: #7c5ce7;
+  --gold: #f0c040;
+  --red: #e04060;
+  --blue: #4090e0;
+  --dim: #606078;
+  --font-mono: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'Consolas', monospace;
+  --font-ui: 'Segoe UI', system-ui, sans-serif;
+  --radius: 8px;
+  --transition: 0.25s ease;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  min-height: 100vh;
+  overflow-x: hidden;
+  background-image:
+    radial-gradient(ellipse at 20% 20%, rgba(124,92,231,0.08) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 60%, rgba(0,229,160,0.06) 0%, transparent 50%);
+}
+#particles { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.particle { position: absolute; background: var(--accent); border-radius: 50%; animation: floatUp 4s ease-in infinite; opacity: 0; }
+@keyframes floatUp {
+  0% { transform: translateY(100vh) scale(0); opacity: 0; }
+  10% { opacity: 0.6; }
+  50% { opacity: 0.2; }
+  100% { transform: translateY(-10vh) scale(1.5); opacity: 0; }
+}
+#app { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 20px; min-height: 100vh; display: flex; flex-direction: column; }
+.header { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+.header .logo { font-size: 1.4rem; font-weight: 700; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.header .stats { display: flex; gap: 20px; font-size: 0.85rem; color: var(--dim); }
+.header .stats span { color: var(--text); font-weight: 600; }
+.header .stats .hp { color: var(--red); }
+.header .stats .xp { color: var(--gold); }
+.header .stats .level { color: var(--accent); }
+.screen { display: none; flex: 1; flex-direction: column; }
+.screen.active { display: flex; }
+#title-screen { align-items: center; justify-content: center; text-align: center; gap: 30px; }
+#title-screen h1 { font-size: 3.5rem; background: linear-gradient(135deg, var(--accent), #40d0ff, var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; animation: titleGlow 3s ease-in-out infinite; }
+@keyframes titleGlow { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.3); } }
+#title-screen .subtitle { font-size: 1.15rem; color: var(--dim); max-width: 500px; line-height: 1.7; }
+#title-screen .dungeon-icon { font-size: 5rem; animation: bounce 2s ease-in-out infinite; }
+@keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+.btn { padding: 12px 32px; border: none; border-radius: var(--radius); font-size: 1rem; font-weight: 600; cursor: pointer; font-family: var(--font-ui); transition: all var(--transition); position: relative; overflow: hidden; }
+.btn-primary { background: linear-gradient(135deg, var(--accent), #00c080); color: #000; box-shadow: 0 4px 20px rgba(0,229,160,0.25); }
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 30px rgba(0,229,160,0.4); }
+.btn-secondary { background: var(--panel); color: var(--text); border: 1px solid var(--border); }
+.btn-secondary:hover { border-color: var(--accent2); color: #fff; }
+.btn-accent { background: linear-gradient(135deg, var(--accent2), #9060f0); color: #fff; box-shadow: 0 4px 20px rgba(124,92,231,0.25); }
+.btn-accent:hover { transform: translateY(-2px); box-shadow: 0 6px 30px rgba(124,92,231,0.4); }
+.btn-sm { padding: 8px 18px; font-size: 0.85rem; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+#map-screen { gap: 20px; }
+.map-title { font-size: 1.3rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.room-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; cursor: pointer; transition: all var(--transition); position: relative; overflow: hidden; }
+.room-card:hover { border-color: var(--accent); transform: translateY(-3px); }
+.room-card.locked { opacity: 0.4; cursor: not-allowed; }
+.room-card.locked:hover { border-color: var(--border); transform: none; }
+.room-card.completed { border-color: var(--accent); }
+.room-card.completed::after { content: '✓'; position: absolute; top: 10px; right: 14px; color: var(--accent); font-size: 1.2rem; font-weight: 700; }
+.room-card .room-icon { font-size: 2rem; margin-bottom: 8px; }
+.room-card .room-topic { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent2); margin-bottom: 4px; }
+.room-card .room-name { font-size: 1.05rem; font-weight: 600; }
+.room-card .room-desc { font-size: 0.8rem; color: var(--dim); margin-top: 6px; }
+.room-card .room-difficulty { font-size: 0.7rem; color: var(--gold); margin-top: 6px; }
+#challenge-screen { gap: 16px; }
+.challenge-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.challenge-top .back-btn { background: none; border: 1px solid var(--border); color: var(--dim); padding: 6px 14px; border-radius: var(--radius); cursor: pointer; font-size: 0.85rem; transition: all var(--transition); }
+.challenge-top .back-btn:hover { border-color: var(--text); color: var(--text); }
+.challenge-top .challenge-title { font-weight: 700; font-size: 1.1rem; }
+.challenge-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; min-height: 0; }
+@media (max-width: 768px) { .challenge-layout { grid-template-columns: 1fr; } #title-screen h1 { font-size: 2.2rem; } }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; }
+.panel-header { padding: 12px 16px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.panel-body { padding: 16px; flex: 1; overflow-y: auto; max-height: 400px; }
+.story-text { line-height: 1.8; color: var(--text); font-size: 0.9rem; }
+.story-text .highlight { color: var(--accent); font-weight: 600; }
+.objective-box { margin-top: 16px; padding: 14px; background: rgba(0,229,160,0.06); border: 1px solid rgba(0,229,160,0.2); border-radius: var(--radius); }
+.objective-box .obj-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); margin-bottom: 6px; }
+.objective-box .obj-text { font-size: 0.9rem; line-height: 1.6; }
+.hint-box { margin-top: 12px; padding: 12px; background: rgba(240,192,64,0.06); border: 1px solid rgba(240,192,64,0.2); border-radius: var(--radius); display: none; }
+.hint-box.show { display: block; }
+.hint-box .hint-label { color: var(--gold); font-size: 0.7rem; font-weight: 600; }
+.editor-wrapper { flex: 1; position: relative; }
+.editor-wrapper textarea { width: 100%; height: 100%; min-height: 200px; background: #0a0a14; color: #e0e0e0; border: none; resize: none; font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.7; padding: 14px; outline: none; tab-size: 4; }
+.editor-wrapper textarea::selection { background: rgba(0,229,160,0.3); }
+.editor-actions { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+#output-area { background: #0a0a14; color: #b0b0c0; font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.8; padding: 14px; flex: 1; min-height: 100px; max-height: 200px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
+#output-area .error { color: var(--red); }
+#output-area .success { color: var(--accent); }
+#output-area .info { color: var(--blue); }
+.result-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 100; display: flex; align-items: center; justify-content: center; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.result-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 40px; text-align: center; max-width: 420px; width: 90%; }
+.result-card .result-icon { font-size: 4rem; margin-bottom: 16px; }
+.result-card h2 { margin-bottom: 8px; }
+.result-card p { color: var(--dim); margin-bottom: 20px; line-height: 1.6; }
+#victory-screen { align-items: center; justify-content: center; text-align: center; gap: 20px; }
+#victory-screen .victory-icon { font-size: 5rem; }
+#victory-screen h1 { font-size: 2.5rem; background: linear-gradient(135deg, var(--gold), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 20px 0; }
+.summary-item { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+.summary-item .num { font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+.summary-item .lbl { font-size: 0.75rem; color: var(--dim); margin-top: 4px; }
+.shake { animation: shake 0.5s ease; }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #333; }
+.topic-badge { display: inline-block; padding: 3px 10px; font-size: 0.65rem; border-radius: 20px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
+.badge-basics { background: rgba(64,144,224,0.15); color: var(--blue); }
+.badge-strings { background: rgba(0,229,160,0.15); color: var(--accent); }
+.badge-collections { background: rgba(240,192,64,0.15); color: var(--gold); }
+.badge-logic { background: rgba(224,64,96,0.15); color: var(--red); }
+.badge-functions { background: rgba(124,92,231,0.15); color: var(--accent2); }
+.badge-advanced { background: rgba(255,255,255,0.08); color: #aaa; }
+</style>
+</head>
+<body>
+<div id="particles"></div>
+<div id="app">
+  <div class="header">
+    <div class="logo">🐉 PyDungeon</div>
+    <div class="stats">
+      <div>❤️ <span class="hp" id="hp-display">100</span></div>
+      <div>⭐ <span class="xp" id="xp-display">0</span> XP</div>
+      <div>🏰 等级 <span class="level" id="level-display">1</span></div>
+      <div>📜 <span id="completed-display">0</span>/<span id="total-display">15</span></div>
+    </div>
+  </div>
+
+  <div class="screen active" id="title-screen">
+    <div class="dungeon-icon">🐉</div>
+    <h1>Python 地牢探险</h1>
+    <p class="subtitle">在黑暗的地牢中，Python 是你唯一的武器。<br>编写代码击败怪物、解开谜题、收集知识卷轴。<br>15个精心设计的关卡，涵盖 Python 核心知识。</p>
+    <button class="btn btn-primary" onclick="startGame()" style="font-size:1.15rem;padding:16px 48px;">开始冒险</button>
+    <div style="color:var(--dim);font-size:0.75rem;margin-top:10px;">无需安装 · 完全离线可用 · 边玩边学</div>
+  </div>
+
+  <div class="screen" id="map-screen">
+    <div class="map-title">🗺️ 地牢地图 — 选择你的挑战</div>
+    <div id="map-grid" class="map-grid"></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;">
+      <button class="btn btn-secondary btn-sm" onclick="resetGame()">🔄 重新开始</button>
+    </div>
+  </div>
+
+  <div class="screen" id="challenge-screen">
+    <div class="challenge-top">
+      <button class="back-btn" onclick="showMap()">← 返回地图</button>
+      <span class="challenge-title" id="challenge-title"></span>
+      <span id="challenge-topic-badge"></span>
+    </div>
+    <div class="challenge-layout">
+      <div class="panel">
+        <div class="panel-header">📖 任务描述</div>
+        <div class="panel-body">
+          <div class="story-text" id="story-text"></div>
+          <div class="objective-box">
+            <div class="obj-label">🎯 你的任务</div>
+            <div class="obj-text" id="objective-text"></div>
+          </div>
+          <div class="hint-box" id="hint-box">
+            <div class="hint-label">💡 提示</div>
+            <div id="hint-text" style="margin-top:4px;font-size:0.85rem;"></div>
+          </div>
+          <button class="btn btn-secondary btn-sm" style="margin-top:12px;" id="hint-btn" onclick="toggleHint()">💡 显示提示 (-5 HP)</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <span>🐍 Python 代码编辑器</span>
+          <span style="font-size:0.7rem;" id="char-count">0</span>
+        </div>
+        <div class="editor-wrapper">
+          <textarea id="code-editor" placeholder="在这里编写你的 Python 代码..." oninput="updateCharCount()" onkeydown="handleTab(event)"></textarea>
+        </div>
+        <div class="editor-actions">
+          <button class="btn btn-primary btn-sm" onclick="runCode()">▶ 运行代码</button>
+          <button class="btn btn-secondary btn-sm" onclick="resetCode()">↺ 重置代码</button>
+          <button class="btn btn-accent btn-sm" onclick="submitSolution()">⚔️ 提交答案</button>
+        </div>
+        <div class="panel-header" style="border-top:1px solid var(--border);border-bottom:none;">📤 输出结果</div>
+        <div id="output-area">等待代码运行...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="screen" id="victory-screen">
+    <div class="victory-icon">🏆</div>
+    <h1>恭喜通关！</h1>
+    <p style="color:var(--dim);max-width:500px;line-height:1.7;">你已经征服了 Python 地牢的所有挑战！<br>掌握了从基础语法到高级特性的核心知识。</p>
+    <div class="summary-grid" id="summary-grid"></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="resetGame()">🔄 再来一次</button>
+      <button class="btn btn-secondary" onclick="showMap()">🗺️ 查看地图</button>
+    </div>
+    <p style="color:var(--dim);font-size:0.8rem;margin-top:10px;">通关时间: <span id="total-time">-</span></p>
+  </div>
+</div>
+<div id="result-overlay-container"></div>
+
+<script>
+// ============================================================
+// PYTHON → JAVASCRIPT TRANSPILER
+// Handles core Python syntax for our 15 challenges
+// ============================================================
+function runPythonCode(pyCode) {
+  let output = '';
+  const __print__ = (...args) => { output += args.join(' ') + '\n'; };
+
+  // Parse Python code into structured lines
+  const lines = pyCode.split('\n');
+  const parsed = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trimEnd();
+    if (trimmed.trim() === '' || trimmed.trim().startsWith('#')) {
+      parsed.push({ indent: 0, type: 'empty', content: trimmed, raw: line });
+      continue;
+    }
+    const indent = line.search(/\S/);
+    const content = trimmed.trim();
+    parsed.push({ indent, type: 'code', content, raw: line, idx: i });
+  }
+
+  // Build block structure based on indentation
+  // Transpile line by line, tracking indentation for block start/end
+  let jsLines = [];
+  jsLines.push('"use strict";');
+  jsLines.push('let __output = "";');
+  jsLines.push('const print = (...a) => { __output += a.join(" ") + "\\n"; };');
+  jsLines.push('const len = (x) => x.length;');
+  jsLines.push('const range = function*(...a) { let s=0,e=0,st=1; if(a.length===1){e=a[0];} else if(a.length===2){s=a[0];e=a[1];} else{s=a[0];e=a[1];st=a[2];} for(let i=s;i<e;i+=st) yield i; };');
+  jsLines.push('const sum = (arr) => { let t=0; for(let v of arr)t+=Number(v); return t; };');
+  jsLines.push('const max = (arr, opts) => { if(opts&&opts.key){let best=arr[0],bestKey=opts.key(arr[0]);for(let x of arr){let k=opts.key(x);if(k>bestKey){best=x;bestKey=k;}}return best;} return (Array.isArray(arr)||typeof arr[Symbol.iterator]==="function")?Math.max(...arr):Math.max(arr); };');
+  jsLines.push('const min = (arr, opts) => { if(opts&&opts.key){let best=arr[0],bestKey=opts.key(arr[0]);for(let x of arr){let k=opts.key(x);if(k<bestKey){best=x;bestKey=k;}}return best;} return (Array.isArray(arr)||typeof arr[Symbol.iterator]==="function")?Math.min(...arr):Math.min(arr); };');
+  jsLines.push('const sorted = (arr, opts) => { if(opts&&opts.key) return [...arr].sort((a,b)=>opts.key(a)-opts.key(b)); return [...arr].sort((a,b)=>a-b); };');
+  jsLines.push('const list = (x) => [...x];');
+  jsLines.push('const set = (x) => new Set(x);');
+  jsLines.push('const str = (x) => String(x);');
+  jsLines.push('const int = (x) => parseInt(x,10);');
+
+  let i = 0;
+  let blockStack = [0]; // expected indent for current block
+  let expectColon = false;
+
+  function transpileLine(content, indent) {
+    let js = '';
+    let trimmed = content;
+
+    // Handle Python keywords
+    // if/elif/else
+    let m;
+    m = trimmed.match(/^if\s+(.+?):\s*$/);
+    if (m) { return { js: 'if (' + transpileExpr(m[1]) + ') {', opens: true }; }
+
+    m = trimmed.match(/^elif\s+(.+?):\s*$/);
+    if (m) { return { js: '} else if (' + transpileExpr(m[1]) + ') {', closes: true, opens: true }; }
+
+    m = trimmed.match(/^else:\s*$/);
+    if (m) { return { js: '} else {', closes: true, opens: true }; }
+
+    // for loop with tuple unpacking: for x, y in iter:
+    m = trimmed.match(/^for\s+(\w+(?:\s*,\s*\w+)+)\s+in\s+(.+?):\s*$/);
+    if (m) {
+      let vars = m[1].split(',').map(v => v.trim());
+      let iter = transpileExpr(m[2]);
+      return { js: 'for (let [' + vars.join(',') + '] of ' + iter + ') {', opens: true };
+    }
+
+    // for loop: for var in iter:
+    m = trimmed.match(/^for\s+(\w+)\s+in\s+(.+?):\s*$/);
+    if (m) {
+      let iter = transpileExpr(m[2]);
+      return { js: 'for (let ' + m[1] + ' of ' + iter + ') {', opens: true };
+    }
+
+    // while loop
+    m = trimmed.match(/^while\s+(.+?):\s*$/);
+    if (m) { return { js: 'while (' + transpileExpr(m[1]) + ') {', opens: true }; }
+
+    // try/except
+    m = trimmed.match(/^try:\s*$/);
+    if (m) { return { js: 'try {', opens: true }; }
+
+    m = trimmed.match(/^except\s*(\w*)\s*:\s*$/);
+    if (m) { return { js: '} catch(__e__) { if(' + (m[1]?'__e__ instanceof ' + m[1]:'true') + ') {', closes: true, opens: true }; }
+
+    m = trimmed.match(/^except\s+(\w+)\s+as\s+(\w+)\s*:\s*$/);
+    if (m) { return { js: '} catch(' + m[2] + ') {', closes: true, opens: true }; }
+
+    m = trimmed.match(/^except\s*:\s*$/);
+    if (m) { return { js: '} catch(__e__) {', closes: true, opens: true }; }
+
+    // def function
+    m = trimmed.match(/^def\s+(\w+)\(([^)]*)\)\s*:\s*$/);
+    if (m) {
+      let params = m[2] ? m[2].split(',').map(p => p.trim()).filter(p => p) : [];
+      return { js: 'function ' + m[1] + '(' + params.join(',') + ') {', opens: true };
+    }
+
+    // return
+    m = trimmed.match(/^return\s+(.+)$/);
+    if (m) { return { js: 'return ' + transpileExpr(m[1]) + ';' }; }
+    if (trimmed === 'return') { return { js: 'return;' }; }
+
+    // break/continue/pass
+    if (trimmed === 'break') return { js: 'break;' };
+    if (trimmed === 'continue') return { js: 'continue;' };
+    if (trimmed === 'pass') return { js: ';' };
+
+    // Tuple unpacking: x, y, z = expr  OR  x, y = expr
+    m = trimmed.match(/^(\w+(?:\s*,\s*\w+)+)\s*=\s*(.+)$/);
+    if (m) {
+      let vars = m[1].split(',').map(v => v.trim());
+      return { js: 'var [' + vars.join(',') + '] = ' + transpileExpr(m[2]) + ';' };
+    }
+
+    // Variable assignment (handles =, +=, -=, etc.)
+    m = trimmed.match(/^(\w[\w\[\]\.]*)\s*=\s*(.+)$/);
+    if (m) {
+      let varName = m[1];
+      let value = transpileExpr(m[2]);
+      if (varName.includes('[')) {
+        return { js: varName + ' = ' + value + ';' };
+      }
+      return { js: 'var ' + varName + ' = ' + value + ';' };
+    }
+
+    m = trimmed.match(/^(\w[\w\[\]\.]*)\s*(\+=|-=|\*=|%=)\s*(.+)$/);
+    if (m) { return { js: m[1] + ' ' + m[2].replace('=','') + '= ' + transpileExpr(m[3]) + ';' }; }
+
+    // Augmented assignment without let (variable already declared)
+    m = trimmed.match(/^(\w[\w\[\]\.]*)\s*(\+=|-=|\*=|%=)\s*(.+)$/);
+    if (m) { return { js: m[1] + ' = ' + m[1] + ' ' + m[2][0] + ' ' + transpileExpr(m[3]) + ';' }; }
+
+    // Method calls (like list.append, dict.get, etc.) — use greedy .+ for nested parens
+    m = trimmed.match(/^(\w[\w\[\]\.]*)\.(\w+)\((.+)\)$/);
+    if (m) {
+      let obj = m[1], method = m[2], args = m[3];
+      if (method === 'append') return { js: obj + '.push(' + transpileExpr(args) + ');' };
+      if (method === 'split') return { js: 'String(' + obj + ').split(' + transpileExpr(args||'') + ')' };
+      if (method === 'strip') return { js: 'String(' + obj + ').trim()' };
+      if (method === 'upper') return { js: 'String(' + obj + ').toUpperCase()' };
+      if (method === 'lower') return { js: 'String(' + obj + ').toLowerCase()' };
+      if (method === 'get') {
+        let parts = args.split(',').map(p => p.trim());
+        if (parts.length >= 2) return { js: '(' + obj + '[' + transpileExpr(parts[0]) + '] !== undefined ? ' + obj + '[' + transpileExpr(parts[0]) + '] : ' + transpileExpr(parts[1]) + ')' };
+        return { js: obj + '[' + transpileExpr(args) + ']' };
+      }
+      if (method === 'keys') return { js: 'Object.keys(' + obj + ')' };
+      if (method === 'values') return { js: 'Object.values(' + obj + ')' };
+      if (method === 'items') return { js: 'Object.entries(' + obj + ')' };
+      if (method === 'startswith') return { js: 'String(' + obj + ').startsWith(' + transpileExpr(args) + ')' };
+      if (method === 'replace') {
+        let parts = args.split(',').map(p => p.trim());
+        return { js: 'String(' + obj + ').replaceAll(' + transpileExpr(parts[0]) + ',' + transpileExpr(parts.slice(1).join(',')) + ')' };
+      }
+      if (method === 'add') return { js: obj + '.add(' + transpileExpr(args) + ')' };
+      if (method === 'count') return { js: obj + '.length' };
+      return { js: obj + '.' + method + '(' + transpileExpr(args) + ')' };
+    }
+
+    // print statement
+    m = trimmed.match(/^print\((.+)\)$/);
+    if (m) { return { js: 'print(' + transpileExpr(m[1]) + ');' }; }
+
+    // Function calls — greedy .+ for nested parens
+    m = trimmed.match(/^(\w+)\((.+)\)$/);
+    if (m) {
+      let fname = m[1], args = m[2];
+      if (fname === 'int') return { js: '__int__(' + transpileExpr(args) + ')' };
+      if (fname === 'str') return { js: '__str__(' + transpileExpr(args) + ')' };
+      if (fname === 'set') return { js: '__set__(' + transpileExpr(args) + ')' };
+      if (fname === 'bool') return { js: '__bool__(' + transpileExpr(args) + ')' };
+      if (fname === 'list') return { js: 'list(' + transpileExpr(args) + ')' };
+      return { js: fname + '(' + transpileExpr(args) + ')' };
+    }
+
+    // List/dict/set/tuple display
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      return { js: transpileExpr(trimmed) };
+    }
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      return { js: transpileExpr(trimmed) };
+    }
+    if (trimmed.startsWith('(') && trimmed.endsWith(')') && !trimmed.includes('for') && !trimmed.includes('if')) {
+      return { js: transpileExpr(trimmed) };
+    }
+
+    // Expression statement
+    return { js: transpileExpr(trimmed) + ';' };
+  }
+
+  function transpileExpr(expr) {
+    if (!expr || expr.trim() === '') return 'undefined';
+    let e = expr.trim();
+
+    // Handle f-strings
+    if (e.startsWith('f"') || e.startsWith("f'")) {
+      return e.replace(/f(["'])(.*?)\1/, (m, q, inner) => {
+        return '`' + inner.replace(/\{([^}]+)\}/g, (m2, ex) => '${' + transpileExpr(ex) + '}') + '`';
+      });
+    }
+
+    // Python True/False/None
+    e = e.replace(/\bTrue\b/g, 'true');
+    e = e.replace(/\bFalse\b/g, 'false');
+    e = e.replace(/\bNone\b/g, 'null');
+
+    // Python and/or/not → &&/||/!
+    e = e.replace(/\band\b/g, '&&');
+    e = e.replace(/\bor\b/g, '||');
+    e = e.replace(/\bnot\b(?=\s)/g, '!');
+
+    // in operator
+    e = e.replace(/\bnot in\b/g, '!__in__');
+    e = e.replace(/\bin\b(?!\w)/g, '__in__');
+    // define __in__ at runtime
+
+    // Python ** → JS ** (both work)
+    // Python // → Math.floor division
+    e = e.replace(/\/\//g, '/'); // simplify for basic use
+
+    // String slicing: x[::-1], x[1:], x[:5], etc.
+    e = e.replace(/(\w+)\[(-?\d*):(-?\d*):(-?\d+)\]/g, '__slice__($1,$2,$3,$4)');
+    e = e.replace(/(\w+)\[(-?\d*):(-?\d*)\]/g, '__slice__($1,$2,$3,1)');
+
+    // Negative indexing: x[-1] → x[x.length-1]
+    e = e.replace(/(\w+)\[(-(\d+))\]/g, '$1[$1.length-$3]');
+    e = e.replace(/(\w+)\[(\d+)\]/g, '$1[$2]');
+
+    // List comprehensions: [expr for x in iter if cond]
+    let lcMatch = e.match(/^\[(.+?)\s+for\s+(\w+)\s+in\s+(.+?)\s+if\s+(.+)\]$/);
+    if (lcMatch) {
+      return '(function(){let __r=[];for(let ' + lcMatch[2] + ' of ' + transpileExpr(lcMatch[3]) + '){if(' + transpileExpr(lcMatch[4]) + ')__r.push(' + transpileExpr(lcMatch[1]) + ');}return __r;})()';
+    }
+    lcMatch = e.match(/^\[(.+?)\s+for\s+(\w+)\s+in\s+(.+?)\]$/);
+    if (lcMatch) {
+      return '(function(){let __r=[];for(let ' + lcMatch[2] + ' of ' + transpileExpr(lcMatch[3]) + '){__r.push(' + transpileExpr(lcMatch[1]) + ');}return __r;})()';
+    }
+
+    // Generator expressions in sum/min/max: sum(x[1] for x in list)
+    let genMatch = e.match(/^(.+?)\s+for\s+(\w+)\s+in\s+(.+)$/);
+    if (genMatch) {
+      return '(function*(){for(let ' + genMatch[2] + ' of ' + transpileExpr(genMatch[3]) + '){yield ' + transpileExpr(genMatch[1]) + ';}})()';
+    }
+
+    // Lambda - handle key=lambda x: expr pattern first
+    e = e.replace(/key\s*=\s*lambda\s+(\w+)\s*:\s*([^,)]+(?:\([^)]*\))?)/g, '{key:(function($1){return $2;})}');
+    // Lambda - standalone: lambda x: expr
+    let lamMatch = e.match(/^lambda\s+(\w+)\s*:\s*(.+)$/);
+    if (lamMatch) {
+      return '(function(' + lamMatch[1] + '){return ' + transpileExpr(lamMatch[2]) + ';})';
+    }
+    lamMatch = e.match(/^lambda\s+(.+?)\s*:\s*(.+)$/);
+    if (lamMatch) {
+      let args = lamMatch[1].split(',').map(a => a.trim());
+      return '(function(' + args.join(',') + '){return ' + transpileExpr(lamMatch[2]) + ';})';
+    }
+
+    // Python built-in function calls → JS equivalents
+    e = e.replace(/\bint\(/g, '__int__(');
+    e = e.replace(/\bstr\(/g, '__str__(');
+    e = e.replace(/\bset\(/g, '__set__(');
+    e = e.replace(/\blist\(/g, 'list(');
+    e = e.replace(/\blen\(/g, 'len(');
+    e = e.replace(/\brange\(/g, 'range(');
+    e = e.replace(/\bsum\(/g, 'sum(');
+    e = e.replace(/\bmax\(/g, 'max(');
+    e = e.replace(/\bmin\(/g, 'min(');
+    e = e.replace(/\bsorted\(/g, 'sorted(');
+    e = e.replace(/\bprint\(/g, 'print(');
+
+    // Python % string formatting: "%s %d" % (a, b)
+    // Skip this for now, use f-strings instead
+
+    // Tuple unpacking in for loops and assignments - handled at statement level
+
+    return e;
+  }
+
+  // Main transpilation loop
+  let indentStack = [0];
+  let needClose = [];
+  let jsCodeLines = [
+    '"use strict";',
+    'let __output="";',
+    'const print=(...a)=>{__output+=a.join(" ")+"\\n";};',
+    'const len=x=>x.length;',
+    'const range=function*(...a){let s=0,e=0,st=1;if(a.length===1){e=a[0];}else if(a.length===2){s=a[0];e=a[1];}else{s=a[0];e=a[1];st=a[2];}for(let i=s;i<e;i+=st)yield i;};',
+    'const sum=arr=>{let t=0;for(let v of arr)t+=Number(v);return t;};',
+    'const max=(arr,opts)=>{if(opts&&opts.key){let best=arr[0],bk=opts.key(arr[0]);for(let x of arr){let k=opts.key(x);if(k>bk){best=x;bk=k;}}return best;}if(Array.isArray(arr)||typeof arr[Symbol.iterator]==="function")return Math.max(...arr);return Math.max(arr);};',
+    'const min=(arr,opts)=>{if(opts&&opts.key){let best=arr[0],bk=opts.key(arr[0]);for(let x of arr){let k=opts.key(x);if(k<bk){best=x;bk=k;}}return best;}if(Array.isArray(arr)||typeof arr[Symbol.iterator]==="function")return Math.min(...arr);return Math.min(arr);};',
+    'const sorted=(arr,opts)=>{if(opts&&opts.key)return[...arr].sort((a,b)=>opts.key(a)-opts.key(b));return[...arr].sort((a,b)=>a-b);};',
+    'const list=x=>[...x];',
+    'const __int__=x=>{if(typeof x==="number")return x|0;let n=parseInt(x,10);if(isNaN(n))throw new Error("ValueError: invalid literal for int() with base 10: "+JSON.stringify(x));return n;};',
+    'const __str__=x=>String(x);',
+    'const __set__=x=>new Set(x);',
+    'const __bool__=x=>!!x;',
+    'const __in__=(x,y)=>{if(Array.isArray(y))return y.includes(x);if(y instanceof Set)return y.has(x);if(typeof y==="string")return y.includes(x);if(typeof y==="object"&&y!==null)return x in y;return false;};',
+    'const __slice__=(arr,s,e,st)=>{if(s==="")s=0;else s=Number(s);if(e==="")e=undefined;else e=Number(e);st=Number(st)||1;const isStr=typeof arr==="string";if(st<0){if(isStr)return arr.split("").reverse().join("").substring(s,e||arr.length);return [...arr].reverse().slice(s,e);}if(isStr)return arr.slice(s,e);return arr.slice(s,e).filter((_,i)=>i%Math.abs(st)===0);};',
+  ];
+
+  for (let idx = 0; idx < lines.length; idx++) {
+    const rawLine = lines[idx];
+    const trimmed = rawLine.trimEnd();
+    const content = trimmed.trim();
+    const indent = rawLine.search(/\S/);
+    if (indent < 0) indent = 0;
+
+    // Skip empty lines and comments
+    if (content === '' || content.startsWith('#')) {
+      jsCodeLines.push('// ' + content);
+      continue;
+    }
+
+    // Handle dedent - close blocks
+    while (indentStack.length > 1 && indent < indentStack[indentStack.length - 1]) {
+      jsCodeLines.push('}');
+      indentStack.pop();
+    }
+
+    let result;
+    try {
+      result = transpileLine(content, indent);
+    } catch(e) {
+      jsCodeLines.push('// ERROR: ' + content);
+      continue;
+    }
+
+    if (!result) {
+      jsCodeLines.push('// PARSE ERROR: ' + content);
+      continue;
+    }
+
+    if (result.closes) {
+      jsCodeLines.push('}');
+      indentStack.pop();
+    }
+
+    jsCodeLines.push(result.js);
+
+    if (result.opens) {
+      indentStack.push(indent + 4);
+    }
+  }
+
+  // Close remaining blocks
+  while (indentStack.length > 1) {
+    jsCodeLines.push('}');
+    indentStack.pop();
+  }
+
+  jsCodeLines.push('return __output;');
+
+  let fullJS = jsCodeLines.join('\n');
+
+  try {
+    let fn = new Function(fullJS);
+    let result = fn();
+    return { output: result, error: null };
+  } catch(e) {
+    return { output: '', error: e.toString() };
+  }
+}
+
+// ============================================================
+// GAME STATE
+// ============================================================
+const TOTAL_CHALLENGES = 15;
+
+let gameState = {
+  hp: 100,
+  xp: 0,
+  level: 1,
+  completed: {},
+  hintsUsed: 0,
+  startTime: null,
+  currentChallenge: null,
+};
+
+// ============================================================
+// CHALLENGES
+// ============================================================
+const challenges = [
+  {
+    id: 1,
+    name: '觉醒之厅',
+    icon: '✨',
+    topic: '变量与数据类型',
+    topicClass: 'badge-basics',
+    difficulty: '★',
+    story: '你在一间昏暗的地牢中醒来。前方有一块发光的石碑，上面刻着古老的符文。石碑上的<strong>变量</strong>铭文闪烁着微光——这是 Python 世界最基础的魔法。计算出房间面积，打开第一扇门。',
+    objective: '已知房间长 <code>length = 12</code> 米，宽 <code>width = 8</code> 米。计算面积并使用 <code>print()</code> 输出结果。',
+    starterCode: '# 计算房间面积\nlength = 12\nwidth = 8\n\n# 请在下方编写你的代码\n',
+    solutionCheck: function(output) { return output.trim() === '96'; },
+    hint: '面积 = 长 × 宽。使用 print(length * width) 输出。',
+    xpReward: 50,
+  },
+  {
+    id: 2,
+    name: '文字符文室',
+    icon: '🔤',
+    topic: '字符串操作',
+    topicClass: 'badge-strings',
+    difficulty: '★',
+    story: '你推开石门，走进一间布满发光文字的密室。墙壁上刻满了颠倒的符文。守护者说："只有将文字逆转，才能揭示真理。"学会使用<strong>字符串切片</strong>反转文字。',
+    objective: '变量 <code>word = "Python"</code> 已给出。将字符串<strong>反转</strong>后输出。期望输出: <code>nohtyP</code>',
+    starterCode: 'word = "Python"\n\n# 请反转 word 并输出\n',
+    solutionCheck: function(output) { return output.trim() === 'nohtyP'; },
+    hint: '切片 [::-1] 可以反转字符串。试试 print(word[::-1])。',
+    xpReward: 50,
+  },
+  {
+    id: 3,
+    name: '数字之桥',
+    icon: '🌉',
+    topic: '列表操作',
+    topicClass: 'badge-collections',
+    difficulty: '★★',
+    story: '前方是一座由数字构成的魔法桥。桥上的数字列表闪烁着不稳定的光芒。找到列表中<strong>最大的数字</strong>来稳定桥梁。',
+    objective: '列表 <code>numbers = [23, 5, 67, 12, 89, 3, 45]</code>。找出<strong>最大值</strong>并输出。',
+    starterCode: 'numbers = [23, 5, 67, 12, 89, 3, 45]\n\n# 找出最大值并输出\n',
+    solutionCheck: function(output) { return output.trim() === '89'; },
+    hint: '使用 max(numbers) 或自己写循环比较。',
+    xpReward: 60,
+  },
+  {
+    id: 4,
+    name: '命运岔路',
+    icon: '🔀',
+    topic: '条件判断',
+    topicClass: 'badge-logic',
+    difficulty: '★★',
+    story: '你来到一个三岔路口，需要完成经典的<strong>FizzBuzz 试炼</strong>——这是所有程序员的入门必修课，也是地牢中最古老的逻辑谜题。',
+    objective: '遍历数字 1 到 20。能被 3 整除输出 <code>"Fizz"</code>，被 5 整除输出 <code>"Buzz"</code>，同时被 3 和 5 整除输出 <code>"FizzBuzz"</code>，否则输出数字。每行一个。',
+    starterCode: '# FizzBuzz 1-20\n# 提示: for i in range(1, 21):\n\n',
+    solutionCheck: function(output) {
+      const expected = ['1','2','Fizz','4','Buzz','Fizz','7','8','Fizz','Buzz','11','Fizz','13','14','FizzBuzz','16','17','Fizz','19','Buzz'];
+      const got = output.trim().split('\n').map(s => s.trim()).filter(s => s);
+      if (got.length !== expected.length) return false;
+      return got.every((v, i) => v === expected[i]);
+    },
+    hint: 'for i in range(1, 21): 用 if/elif/else 判断。先判断同时被3和5整除 (i % 15 == 0)。',
+    xpReward: 80,
+  },
+  {
+    id: 5,
+    name: '循环熔炉',
+    icon: '🔥',
+    topic: 'for 循环',
+    topicClass: 'badge-logic',
+    difficulty: '★★',
+    story: '熔炉中的火焰需要累积能量才能锻造钥匙。使用<strong>for 循环</strong>计算 1 到 100 的累加和。',
+    objective: '计算 1 到 100（含）所有整数的<strong>总和</strong>并输出。结果应为 5050。',
+    starterCode: '# 计算 1+2+3+...+100 的和\n# 提示: sum(range(1, 101))\n\n',
+    solutionCheck: function(output) { return output.trim() === '5050'; },
+    hint: 'sum(range(1, 101)) 一行搞定。或者: total = 0; for i in range(1, 101): total += i; print(total)',
+    xpReward: 60,
+  },
+  {
+    id: 6,
+    name: '倒计时祭坛',
+    icon: '⏳',
+    topic: 'while 循环',
+    topicClass: 'badge-logic',
+    difficulty: '★★',
+    story: '祭坛上有一个即将爆炸的魔法水晶，从 10 倒数到 1，最后输出 <code>"发射！"</code> 来解除魔法。使用 <strong>while 循环</strong>。',
+    objective: '用 <strong>while 循环</strong>从 10 倒数到 1（每行一个），最后输出 <code>发射！</code>。',
+    starterCode: '# 使用 while 循环倒数\n# 从 10 倒数到 1，然后输出 "发射！"\n\n',
+    solutionCheck: function(output) {
+      const lines = output.trim().split('\n').map(s => s.trim());
+      const expected = ['10','9','8','7','6','5','4','3','2','1','发射！'];
+      if (lines.length !== expected.length) return false;
+      return lines.every((v, i) => v === expected[i]);
+    },
+    hint: 'count = 10; while count > 0: print(count); count -= 1; 最后 print("发射！")',
+    xpReward: 60,
+  },
+  {
+    id: 7,
+    name: '字典密室',
+    icon: '📖',
+    topic: '字典 (dict)',
+    topicClass: 'badge-collections',
+    difficulty: '★★★',
+    story: '密室墙上挂着一本魔法字典。守护者要求统计一段文字中<strong>每个单词出现的频率</strong>。',
+    objective: '字符串 <code>text = "apple banana apple orange banana apple"</code>。统计每个单词出现次数，按 <code>单词:次数</code> 格式输出，最后输出出现最多的：<code>most:apple:3</code>',
+    starterCode: 'text = "apple banana apple orange banana apple"\n\n# 统计单词频率，最后输出 most:单词:次数\n',
+    solutionCheck: function(output) {
+      const lines = output.trim().split('\n').map(s => s.trim());
+      const hasApple = lines.some(l => l.includes('apple') && l.includes('3'));
+      const hasBanana = lines.some(l => l.includes('banana') && l.includes('2'));
+      const hasOrange = lines.some(l => l.includes('orange') && l.includes('1'));
+      const hasMost = lines.some(l => l === 'most:apple:3' || l === 'most:apple :3' || l.includes('most:apple:3') || l.includes('most:apple : 3'));
+      return hasApple && hasBanana && hasOrange && hasMost;
+    },
+    hint: '.split() 分词，用字典统计。max(d, key=d.get) 找最大值对应的键。',
+    xpReward: 90,
+  },
+  {
+    id: 8,
+    name: '函数神殿',
+    icon: '🏛️',
+    topic: '函数定义',
+    topicClass: 'badge-functions',
+    difficulty: '★★★',
+    story: '神殿中刻着 Python 最强大的魔法——<strong>函数</strong>。定义一个函数将数字翻倍。',
+    objective: '定义函数 <code>double(n)</code> 返回 n 的 2 倍。调用 <code>double(7)</code>、<code>double(13)</code>、<code>double(-4)</code> 并输出结果。',
+    starterCode: '# 定义 double 函数\n# 然后调用三次并输出结果\n\n',
+    solutionCheck: function(output) {
+      const lines = output.trim().split('\n').map(s => s.trim()).filter(s => s);
+      return lines.length >= 3 && lines[0] === '14' && lines[1] === '26' && lines[2] === '-8';
+    },
+    hint: 'def double(n): return n * 2 然后 print(double(7))。',
+    xpReward: 70,
+  },
+  {
+    id: 9,
+    name: '列表推导圣殿',
+    icon: '🧙',
+    topic: '列表推导式',
+    topicClass: 'badge-advanced',
+    difficulty: '★★★',
+    story: 'Python 最优雅的魔法——<strong>列表推导式（List Comprehension）</strong>。用一行代码完成以前三行的工作。',
+    objective: '用<strong>列表推导式</strong>从 1-20 中筛选<strong>偶数</strong>。期望输出: <code>[2, 4, 6, 8, 10, 12, 14, 16, 18, 20]</code>',
+    starterCode: '# 使用列表推导式筛选偶数\n# 格式: [表达式 for 变量 in 可迭代对象 if 条件]\n\n',
+    solutionCheck: function(output) {
+      const cleaned = output.trim().replace(/\s+/g, '');
+      return cleaned === '[2,4,6,8,10,12,14,16,18,20]';
+    },
+    hint: '[x for x in range(1, 21) if x % 2 == 0] — 一行代码搞定！',
+    xpReward: 80,
+  },
+  {
+    id: 10,
+    name: '集合之镜',
+    icon: '🪞',
+    topic: '集合 (set)',
+    topicClass: 'badge-collections',
+    difficulty: '★★★',
+    story: '两面魔法镜子映照出不同的数字集合。找出<strong>共同的数字（交集）</strong>来开启大门。',
+    objective: '列表 <code>a = [1,2,3,4,5,6]</code>, <code>b = [4,5,6,7,8,9]</code>。找<strong>交集</strong>并排序输出。',
+    starterCode: 'a = [1, 2, 3, 4, 5, 6]\nb = [4, 5, 6, 7, 8, 9]\n\n# 找出交集并排序输出\n',
+    solutionCheck: function(output) {
+      const cleaned = output.trim().replace(/\s+/g, '');
+      return cleaned === '[4,5,6]';
+    },
+    hint: 'set(a) & set(b) 得到交集，sorted() 排序。',
+    xpReward: 70,
+  },
+  {
+    id: 11,
+    name: '元组封印',
+    icon: '🔐',
+    topic: '元组 (tuple)',
+    topicClass: 'badge-collections',
+    difficulty: '★★',
+    story: '封印之门需要三个坐标值。<strong>元组</strong>是不可变的序列，用来表示封印坐标。学会打包与解包。',
+    objective: '创建 <code>coords = (10, 20, 30)</code>，<strong>解包</strong>为 x,y,z，分别输出 <code>x=10</code>、<code>y=20</code>、<code>z=30</code>。',
+    starterCode: 'coords = (10, 20, 30)\n\n# 解包元组并按要求输出\n',
+    solutionCheck: function(output) {
+      const txt = output.trim();
+      return txt.includes('x') && txt.includes('10') && txt.includes('y') && txt.includes('20') && txt.includes('z') && txt.includes('30');
+    },
+    hint: 'x, y, z = coords 解包。然后 print(f"x={x}")。',
+    xpReward: 60,
+  },
+  {
+    id: 12,
+    name: '异常深渊',
+    icon: '🕳️',
+    topic: '异常处理',
+    topicClass: 'badge-advanced',
+    difficulty: '★★★★',
+    story: '深渊中充满不可预知的危险——就像<strong>异常（Exception）</strong>。使用 try/except 安全地转换数据。',
+    objective: '将 <code>items = ["123", "abc", "456", "def", "789"]</code> 转为整数列表，失败的用 0 代替。输出 <code>[123, 0, 456, 0, 789]</code>。',
+    starterCode: 'items = ["123", "abc", "456", "def", "789"]\n\n# 使用 try/except 安全转换并输出\n',
+    solutionCheck: function(output) {
+      const cleaned = output.trim().replace(/\s+/g, '');
+      return cleaned === '[123,0,456,0,789]';
+    },
+    hint: '循环每个元素，try: int(s) except: 0。用列表存储结果。',
+    xpReward: 90,
+  },
+  {
+    id: 13,
+    name: '递归塔',
+    icon: '🗼',
+    topic: '递归函数',
+    topicClass: 'badge-functions',
+    difficulty: '★★★★',
+    story: '高塔的每一层都是前一层数字的累加。<strong>阶乘（factorial）</strong>是递归经典：n! = n × (n-1)!。',
+    objective: '定义<strong>递归函数</strong> <code>factorial(n)</code>，输出 <code>factorial(7)</code> 结果（7! = 5040）。',
+    starterCode: '# 使用递归定义 factorial 函数\n# factorial(0) = 1\n# factorial(n) = n * factorial(n-1)\n\n',
+    solutionCheck: function(output) { return output.trim() === '5040'; },
+    hint: 'def factorial(n): return 1 if n == 0 else n * factorial(n-1)',
+    xpReward: 90,
+  },
+  {
+    id: 14,
+    name: '文件密室',
+    icon: '📄',
+    topic: '字符串与数值处理',
+    topicClass: 'badge-advanced',
+    difficulty: '★★★★',
+    story: '密室中悬浮着一卷虚拟的魔法卷轴。你需要<strong>解析数据</strong>并计算总和。这模拟了从文件读取数据并处理的常见任务。',
+    objective: '模拟读取多行数字：<code>data = "15\\n22\\n8\\n34\\n17"</code>。分行转为数字，计算<strong>总和</strong>（结果 96）并输出。',
+    starterCode: 'data = "15\\n22\\n8\\n34\\n17"\n\n# 按行分割，转换为数字，计算总和\n\n',
+    solutionCheck: function(output) { return output.trim() === '96'; },
+    hint: 'data.split("\\n") 分割，int() 转换，sum() 求和。',
+    xpReward: 70,
+  },
+  {
+    id: 15,
+    name: '终极Boss：龙之试炼',
+    icon: '🐉',
+    topic: '综合挑战',
+    topicClass: 'badge-advanced',
+    difficulty: '★★★★★',
+    story: '地牢最深处，远古 Python 巨龙守护着最终宝藏。综合运用<strong>列表、字典、循环、函数</strong>完成终极挑战！',
+    objective: '学生成绩 <code>scores = [("Alice",85),("Bob",72),("Charlie",93),("Diana",68),("Eve",91)]</code>。(1)输出<strong>平均分</strong> (2)输出 <code>最高分:Charlie:93</code> (3)输出 <code>及格人数:5</code>。',
+    starterCode: 'scores = [("Alice", 85), ("Bob", 72), ("Charlie", 93), ("Diana", 68), ("Eve", 91)]\n\n# 1. 计算并输出平均分\n# 2. 找出最高分的学生\n# 3. 统计及格人数（>=60）\n\n',
+    solutionCheck: function(output) {
+      const lines = output.trim().split('\n').map(s => s.trim()).filter(s => s);
+      const hasAvg = lines.some(l => l.includes('81.8'));
+      const hasTop = lines.some(l => l.includes('Charlie') && l.includes('93'));
+      const hasPass = lines.some(l => l.includes('及格人数') && l.includes('5'));
+      return hasAvg && hasTop && hasPass;
+    },
+    hint: 'avg = sum(s[1] for s in scores)/len(scores); top = max(scores, key=lambda x: x[1]); pass_count = sum(1 for s in scores if s[1]>=60)',
+    xpReward: 150,
+  },
+];
+
+// ============================================================
+// GAME FUNCTIONS
+// ============================================================
+function saveGame() { localStorage.setItem('pydungeon_save', JSON.stringify(gameState)); }
+function loadGame() {
+  try {
+    const saved = localStorage.getItem('pydungeon_save');
+    if (saved) { const data = JSON.parse(saved); gameState = { ...gameState, ...data }; }
+  } catch(e) {}
+}
+
+function resetGame() {
+  if (Object.keys(gameState.completed).length > 0 && !confirm('确定重新开始？进度将丢失。')) return;
+  gameState = { hp: 100, xp: 0, level: 1, completed: {}, hintsUsed: 0, startTime: Date.now(), currentChallenge: null };
+  saveGame();
+  document.getElementById('code-editor').value = '';
+  document.getElementById('output-area').textContent = '等待代码运行...';
+  updateUI(); showMap();
+}
+
+function updateUI() {
+  const totalXP = Object.values(gameState.completed).reduce((s, c) => s + (c.xp || 0), 0);
+  gameState.xp = totalXP;
+  gameState.level = Math.floor(totalXP / 200) + 1;
+  document.getElementById('hp-display').textContent = gameState.hp;
+  document.getElementById('xp-display').textContent = gameState.xp;
+  document.getElementById('level-display').textContent = gameState.level;
+  document.getElementById('completed-display').textContent = Object.keys(gameState.completed).length;
+  document.getElementById('total-display').textContent = TOTAL_CHALLENGES;
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startGame() {
+  if (!gameState.startTime) gameState.startTime = Date.now();
+  updateUI(); renderMap(); showScreen('map-screen');
+}
+
+function renderMap() {
+  const grid = document.getElementById('map-grid');
+  grid.innerHTML = '';
+  challenges.forEach((ch, i) => {
+    const completed = gameState.completed[ch.id];
+    const locked = i > 0 && !gameState.completed[challenges[i - 1].id];
+    const card = document.createElement('div');
+    card.className = 'room-card' + (completed ? ' completed' : '') + (locked ? ' locked' : '');
+    card.innerHTML = `<div class="room-icon">${ch.icon}</div>
+      <div class="room-topic">${ch.topic}</div>
+      <div class="room-name">${ch.id}. ${ch.name}</div>
+      <div class="room-desc">${ch.story.substring(0, 60)}...</div>
+      <div class="room-difficulty">难度: ${ch.difficulty} · ${ch.xpReward} XP</div>`;
+    if (!locked) card.onclick = () => openChallenge(ch.id);
+    grid.appendChild(card);
+  });
+}
+
+function showMap() {
+  document.getElementById('result-overlay-container').innerHTML = '';
+  renderMap(); showScreen('map-screen'); updateUI();
+}
+
+function openChallenge(id) {
+  const ch = challenges.find(c => c.id === id);
+  if (!ch) return;
+  gameState.currentChallenge = id;
+  document.getElementById('challenge-title').textContent = ch.id + '. ' + ch.name;
+  document.getElementById('challenge-topic-badge').innerHTML = '<span class="topic-badge ' + ch.topicClass + '">' + ch.topic + '</span>';
+  document.getElementById('story-text').innerHTML = ch.story;
+  document.getElementById('objective-text').innerHTML = ch.objective;
+  document.getElementById('hint-box').classList.remove('show');
+  document.getElementById('hint-text').textContent = ch.hint;
+  document.getElementById('code-editor').value = ch.starterCode;
+  document.getElementById('output-area').textContent = '等待代码运行...';
+  document.getElementById('char-count').textContent = ch.starterCode.length;
+  showScreen('challenge-screen'); updateUI();
+  setTimeout(() => document.getElementById('code-editor').focus(), 100);
+}
+
+function toggleHint() {
+  const hintBox = document.getElementById('hint-box');
+  if (hintBox.classList.contains('show')) { hintBox.classList.remove('show'); return; }
+  gameState.hp = Math.max(0, gameState.hp - 5); gameState.hintsUsed++;
+  hintBox.classList.add('show'); updateUI(); saveGame();
+}
+
+function handleTab(e) {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const ta = e.target;
+    const s = ta.selectionStart, end = ta.selectionEnd;
+    ta.value = ta.value.substring(0, s) + '    ' + ta.value.substring(end);
+    ta.selectionStart = ta.selectionEnd = s + 4;
+    updateCharCount();
+  }
+}
+
+function updateCharCount() {
+  document.getElementById('char-count').textContent = document.getElementById('code-editor').value.length + ' 字符';
+}
+
+function resetCode() {
+  const ch = challenges.find(c => c.id === gameState.currentChallenge);
+  if (ch) { document.getElementById('code-editor').value = ch.starterCode; document.getElementById('output-area').textContent = '等待代码运行...'; updateCharCount(); }
+}
+
+function runCode() {
+  const code = document.getElementById('code-editor').value;
+  const out = document.getElementById('output-area');
+  if (!code.trim()) { out.innerHTML = '<span class="error">请先编写代码再运行。</span>'; return; }
+  out.innerHTML = '<span class="info">⚡ 正在运行...</span>';
+  try {
+    const result = runPythonCode(code);
+    if (result.error) {
+      out.innerHTML = '<span class="error">❌ 错误:\n' + escapeHtml(result.error) + '</span>';
+    } else {
+      const display = result.output || '(代码执行完毕，无输出)';
+      out.innerHTML = '<span class="success">✅ 运行成功:</span>\n' + escapeHtml(display);
+    }
+  } catch(e) {
+    out.innerHTML = '<span class="error">❌ 执行失败:\n' + escapeHtml(e.toString()) + '</span>';
+  }
+}
+
+function submitSolution() {
+  const code = document.getElementById('code-editor').value;
+  const out = document.getElementById('output-area');
+  const ch = challenges.find(c => c.id === gameState.currentChallenge);
+  if (!code.trim()) { out.innerHTML = '<span class="error">请编写代码后再提交。</span>'; return; }
+  out.innerHTML = '<span class="info">⚡ 正在验证答案...</span>';
+  try {
+    const result = runPythonCode(code);
+    if (result.error) {
+      out.innerHTML = '<span class="error">❌ 代码运行出错:\n' + escapeHtml(result.error) + '</span>';
+      shake(out);
+      gameState.hp = Math.max(0, gameState.hp - 10);
+      updateUI(); saveGame(); return;
+    }
+    if (ch.solutionCheck(result.output)) {
+      out.innerHTML = '<span class="success">✅ 答案正确！太棒了！\n' + escapeHtml(result.output) + '</span>';
+      gameState.completed[ch.id] = { xp: ch.xpReward, time: Date.now() };
+      gameState.hp = Math.min(100, gameState.hp + 15);
+      saveGame(); updateUI();
+      showResultOverlay(true, ch);
+      if (Object.keys(gameState.completed).length >= TOTAL_CHALLENGES) setTimeout(showVictory, 2000);
+    } else {
+      out.innerHTML = '<span class="error">❌ 答案不正确。\n\n你的输出:\n' + escapeHtml(result.output) + '\n\n请检查代码逻辑和输出格式。</span>';
+      shake(out);
+      gameState.hp = Math.max(0, gameState.hp - 15);
+      updateUI(); saveGame();
+      if (gameState.hp <= 0) { setTimeout(() => { alert('💀 生命值耗尽！重新开始吧。'); resetGame(); }, 500); }
+    }
+  } catch(e) {
+    out.innerHTML = '<span class="error">执行失败:\n' + escapeHtml(e.toString()) + '</span>';
+  }
+}
+
+function showResultOverlay(success, ch) {
+  const container = document.getElementById('result-overlay-container');
+  container.innerHTML = '<div class="result-overlay" onclick="this.parentElement.innerHTML=\'\'"><div class="result-card" onclick="event.stopPropagation()"><div class="result-icon">' + (success ? '🎉' : '💪') + '</div><h2 style="color:' + (success ? 'var(--accent)' : 'var(--gold)') + '">' + (success ? '挑战完成！' : '继续加油！') + '</h2><p>' + (success ? '你成功完成了「' + ch.name + '」！获得 <strong>' + ch.xpReward + ' XP</strong>，回复 15 HP。' : '请检查你的代码，修正后重新提交。') + '</p><button class="btn ' + (success ? 'btn-primary' : 'btn-secondary') + '" onclick="document.getElementById(\'result-overlay-container\').innerHTML=\'\';' + (success ? 'showMap()' : '') + '">' + (success ? '返回地图' : '继续尝试') + '</button></div></div>';
+}
+
+function showVictory() {
+  document.getElementById('result-overlay-container').innerHTML = '';
+  const totalTime = gameState.startTime ? Math.floor((Date.now() - gameState.startTime) / 60000) : 0;
+  const totalXP = Object.values(gameState.completed).reduce((s, c) => s + (c.xp || 0), 0);
+  document.getElementById('total-time').textContent = totalTime > 0 ? '约 ' + totalTime + ' 分钟' : '不到 1 分钟';
+  document.getElementById('summary-grid').innerHTML = '<div class="summary-item"><div class="num">' + TOTAL_CHALLENGES + '</div><div class="lbl">完成的挑战</div></div><div class="summary-item"><div class="num">' + totalXP + '</div><div class="lbl">总经验值</div></div><div class="summary-item"><div class="num">' + gameState.hintsUsed + '</div><div class="lbl">使用的提示</div></div>';
+  showScreen('victory-screen'); updateUI();
+  // Victory particles
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 60; i++) {
+    const p = document.createElement('div'); p.className = 'particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.animationDelay = Math.random() * 2 + 's';
+    p.style.animationDuration = (2 + Math.random() * 4) + 's';
+    p.style.width = p.style.height = (4 + Math.random() * 10) + 'px';
+    p.style.background = ['#00e5a0','#7c5ce7','#f0c040','#4090e0'][Math.floor(Math.random() * 4)];
+    container.appendChild(p); setTimeout(() => p.remove(), 6000);
+  }
+}
+
+function shake(el) { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 500); }
+function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+
+// Background particles
+function initParticles() {
+  const c = document.getElementById('particles');
+  for (let i = 0; i < 20; i++) {
+    const p = document.createElement('div'); p.className = 'particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.animationDelay = Math.random() * 5 + 's';
+    p.style.animationDuration = (3 + Math.random() * 6) + 's';
+    p.style.width = p.style.height = (2 + Math.random() * 6) + 'px';
+    c.appendChild(p);
+  }
+}
+
+// Init
+loadGame(); updateUI(); initParticles();
+
+// Keyboard shortcuts
+document.addEventListener('keydown', function(e) {
+  const cs = document.getElementById('challenge-screen');
+  if (!cs.classList.contains('active')) return;
+  if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); runCode(); }
+  if (e.ctrlKey && e.key === 's' && e.shiftKey) { e.preventDefault(); submitSolution(); }
+});
+
+console.log('🐉 PyDungeon — Python 地牢探险 已就绪');
+console.log('💡 Ctrl+Enter 运行代码 | Ctrl+Shift+S 提交答案');
+console.log('🎯 完全离线可用 — 15个关卡覆盖 Python 核心知识');
+</script>
+</body>
+</html>
